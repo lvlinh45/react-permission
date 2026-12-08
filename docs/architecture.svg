@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 390" width="860" height="390" role="img" aria-label="react-permission-control High-Level Architecture">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+    </marker>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect x="0" y="0" width="860" height="390" rx="16" fill="url(#bg)" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="32" y="38" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700">
+    react-permission-control — High-Level Architecture
+  </text>
+  <text x="828" y="38" text-anchor="end" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
+    v2 • Zero Dependencies
+  </text>
+
+  <!-- Card 1: Core Engine -->
+  <rect x="30" y="62" width="230" height="156" rx="12" fill="#1e293b" stroke="#6366f1" stroke-width="1.5" />
+  <rect x="30" y="62" width="230" height="34" rx="12" fill="#312e81" />
+  <rect x="30" y="84" width="230" height="12" fill="#312e81" />
+  <text x="46" y="84" fill="#e0e7ff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">1. Core Engine</text>
+  <text x="244" y="84" text-anchor="end" fill="#a5b4fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">/core</text>
+  <text x="46" y="114" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Zero React • Server / Edge / Browser</text>
+  <rect x="44" y="126" width="202" height="24" rx="6" fill="#0f172a" />
+  <text x="145" y="142" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">RBAC &amp; Role Hierarchy</text>
+  <rect x="44" y="156" width="202" height="24" rx="6" fill="#0f172a" />
+  <text x="145" y="172" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Explicit Deny &amp; Wildcards</text>
+  <rect x="44" y="186" width="202" height="24" rx="6" fill="#0f172a" />
+  <text x="145" y="202" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Stateless ABAC &amp; Scopes</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="262" y1="140" x2="306" y2="140" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)" />
+  <text x="284" y="130" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">SSR /</text>
+  <text x="284" y="156" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Snapshot</text>
+
+  <!-- Card 2: Reactive Store -->
+  <rect x="310" y="62" width="230" height="156" rx="12" fill="#1e293b" stroke="#0ea5e9" stroke-width="1.5" />
+  <rect x="310" y="62" width="230" height="34" rx="12" fill="#0c4a6e" />
+  <rect x="310" y="84" width="230" height="12" fill="#0c4a6e" />
+  <text x="326" y="84" fill="#e0f2fe" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">2. Reactive Store</text>
+  <text x="524" y="84" text-anchor="end" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">State</text>
+  <text x="326" y="114" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Provider &amp; Subscription Layer</text>
+  <rect x="324" y="126" width="202" height="24" rx="6" fill="#0f172a" />
+  <text x="425" y="142" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">PermissionProvider</text>
+  <rect x="324" y="156" width="202" height="24" rx="6" fill="#0f172a" />
+  <text x="425" y="172" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">useSyncExternalStore</text>
+  <rect x="324" y="186" width="202" height="24" rx="6" fill="#0f172a" />
+  <text x="425" y="202" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Granular Re-render Diffing</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="542" y1="140" x2="586" y2="140" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)" />
+  <text x="564" y="130" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Selectors</text>
+
+  <!-- Card 3: React UI & DX -->
+  <rect x="590" y="62" width="240" height="156" rx="12" fill="#1e293b" stroke="#10b981" stroke-width="1.5" />
+  <rect x="590" y="62" width="240" height="34" rx="12" fill="#064e3b" />
+  <rect x="590" y="84" width="240" height="12" fill="#064e3b" />
+  <text x="606" y="84" fill="#d1fae5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700">3. React UI &amp; DX</text>
+  <text x="814" y="84" text-anchor="end" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">'use client'</text>
+  <text x="606" y="114" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">Declarative Guards &amp; Typed API</text>
+  <rect x="604" y="126" width="212" height="24" rx="6" fill="#0f172a" />
+  <text x="710" y="142" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">&lt;Can&gt;, &lt;Cannot&gt;, &lt;Can.Switch&gt;</text>
+  <rect x="604" y="156" width="212" height="24" rx="6" fill="#0f172a" />
+  <text x="710" y="172" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">Hooks, HOCs &amp; Guarded Actions</text>
+  <rect x="604" y="186" width="212" height="24" rx="6" fill="#0f172a" />
+  <text x="710" y="202" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">createPermissions() Factory</text>
+
+  <!-- Bottom Left: Evaluation Pipeline -->
+  <rect x="30" y="246" width="510" height="116" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+  <text x="46" y="270" fill="#f8fafc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700">
+    Evaluation Flow (Fail-Closed IAM Precedence)
+  </text>
+
+  <!-- 5 Pipeline Chips -->
+  <rect x="46" y="286" width="84" height="32" rx="7" fill="#7f1d1d" stroke="#ef4444" stroke-width="1" />
+  <text x="88" y="306" text-anchor="middle" fill="#fee2e2" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">Explicit Deny</text>
+  <line x1="131" y1="302" x2="143" y2="302" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <rect x="145" y="286" width="84" height="32" rx="7" fill="#312e81" stroke="#818cf8" stroke-width="1" />
+  <text x="187" y="306" text-anchor="middle" fill="#e0e7ff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">ABAC Policy</text>
+  <line x1="230" y1="302" x2="242" y2="302" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <rect x="244" y="286" width="84" height="32" rx="7" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1" />
+  <text x="286" y="306" text-anchor="middle" fill="#e0f2fe" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">RBAC &amp; Roles</text>
+  <line x1="329" y1="302" x2="341" y2="302" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <rect x="343" y="286" width="84" height="32" rx="7" fill="#1e293b" stroke="#94a3b8" stroke-width="1" />
+  <text x="385" y="306" text-anchor="middle" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">Wildcards</text>
+  <line x1="428" y1="302" x2="440" y2="302" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <rect x="442" y="286" width="82" height="32" rx="7" fill="#064e3b" stroke="#34d399" stroke-width="1" />
+  <text x="483" y="306" text-anchor="middle" fill="#d1fae5" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">Decision</text>
+
+  <text x="46" y="344" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11">
+    Every check produces deterministic allow/deny results with explain() &amp; audit callbacks.
+  </text>
+
+  <!-- Bottom Right: DevTools -->
+  <rect x="560" y="246" width="270" height="116" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 3" />
+  <text x="576" y="270" fill="#fef3c7" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700">Optional DevTools</text>
+  <text x="814" y="270" text-anchor="end" fill="#fcd34d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">/devtools</text>
+  <text x="576" y="294" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Live State &amp; Role Impersonator</text>
+  <text x="576" y="316" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">• Interactive explain() &amp; Audit Log</text>
+  <text x="576" y="342" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">Dev-only bundle (0 KB in production)</text>
+
+  <!-- Dashed connection from Store to DevTools -->
+  <path d="M 485 218 L 485 232 L 695 232 L 695 244" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-amber)" />
+</svg>

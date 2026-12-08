@@ -46,96 +46,21 @@ Most React authorization libraries force an awkward trade-off: heavyweight polic
 
 ## Architecture
 
-### 1. System & Subpath Package Architecture
+`react-permission-control` is structured into three decoupled layers so authorization rules can run identically on the server and in React without coupling business logic to UI rendering:
 
-`react-permission-control` separates its pure authorization engine from React client primitives and developer tooling via standard Node.js `exports` subpaths:
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/lvlinh45/react-permission/main/docs/architecture.svg"
+    alt="react-permission-control High-Level Architecture"
+    width="100%"
+  />
+</p>
 
-```mermaid
-flowchart TB
-    subgraph Server["Server / Edge / Node.js Runtime"]
-        Core["react-permission-control/core\n(Zero React Imports • 3.4 KB gzip)"]
-        SharedPolicies["Shared ABAC Policies\n& Role Matrix"]
-        RSC["Next.js RSC / Middleware\nExpress / NestJS / Workers"]
-        SharedPolicies --> Core
-        Core --> RSC
-    end
+- **Core Engine (`react-permission-control/core`)** — A pure TypeScript, zero-React engine handling RBAC, role hierarchies, explicit deny, wildcards, stateless ABAC, multi-tenant scopes, and SSR snapshots. Runs anywhere: Next.js RSC, Edge Middleware, Node.js, or the browser.
+- **Reactive Store (`PermissionProvider` + `PermissionStore`)** — Bridges the core engine into React via `useSyncExternalStore`, enabling granular selector subscriptions so components only re-render when their own authorization result changes.
+- **Declarative UI & Typed DX (`react-permission-control`)** — Client components (`<Can>`, `<Cannot>`, `<Can.Switch>`), hooks, HOCs, and the `createPermissions()` factory, plus an optional dev-only `react-permission-control/devtools` overlay.
 
-    Snapshot["JSON PermissionSnapshot\nchecker.toSnapshot()"]
-    RSC -->|"SSR / RSC Serialization"| Snapshot
-
-    subgraph Client["React 18 & 19 Client Runtime ('use client')"]
-        Provider["PermissionProvider\n(Hydrates snapshot, merges inherit & scopes)"]
-        Store["PermissionStore\n(External Store • useSyncExternalStore)"]
-
-        subgraph Selectors["Granular Selector Subscriptions (Zero Unnecessary Re-renders)"]
-            Hooks["useCan / useCannot / useHasRole\nuseExplain / useGuardedCallback"]
-            Components["Can / Cannot / Can.Switch\nwithPermission / withRole"]
-            Factory["createPermissions() Factory\n(Schema-Bound Typed API)"]
-        end
-
-        Snapshot --> Provider
-        Core --> Provider
-        Provider --> Store
-        Store -->|"Object.is / Shallow Diff"| Hooks
-        Store -->|"Slice Subscription"| Components
-        Factory -.->|"Binds Types Once"| Provider
-        Factory -.->|"Binds Types Once"| Hooks
-        Factory -.->|"Binds Types Once"| Components
-    end
-
-    subgraph Dev["Development Only (0 KB in Production)"]
-        DevTools["react-permission-control/devtools\n(Live Inspector, Impersonator & Audit Log)"]
-    end
-
-    Store <-->|"Live Override & Audit Stream"| DevTools
-```
-
-### 2. Authorization Evaluation Pipeline
-
-Every call to `can()`, `cannot()`, `explain()`, or `<Can />` follows a deterministic, fail-closed **IAM Deny-Overrides-Allow** evaluation order:
-
-```mermaid
-flowchart TD
-    Start(["can(permission, resource?)"]) --> Validate{"Valid non-empty\nstring?"}
-    Validate -- No --> DenyInvalid["DENY (matchedType: 'none')"]
-
-    Validate -- Yes --> DenyCheck{"Matches Explicit Deny?\n(direct / role / wildcard '!')"}
-    DenyCheck -- Yes --> DeniedExplicit["DENY\n(denied_explicit / denied_wildcard)"]
-
-    DenyCheck -- No --> PolicyLookup{"Matching ABAC Policy?\n(exact or precompiled wildcard)"}
-    PolicyLookup -- Yes --> HasResource{"resource !== undefined?"}
-
-    HasResource -- Yes --> Strategy{"policyStrategy ==\n'requireBase'?"}
-    Strategy -- Yes --> CheckBaseFirst{"Has Base RBAC\nPermission?"}
-    CheckBaseFirst -- No --> DenyNoBase["DENY (base permission required)"]
-    CheckBaseFirst -- Yes --> RunPolicy["Evaluate policy(resource, ctx)"]
-    Strategy -- No --> RunPolicy
-    RunPolicy --> PolicyResult{"Returns true?"}
-    PolicyResult -- Yes --> AllowPolicy["ALLOW (matchedType: 'policy')"]
-    PolicyResult -- No / Error --> DenyPolicy["DENY (onError invoked if thrown)"]
-
-    HasResource -- No --> ReqRes{"requireResourceForPolicy\nenabled?"}
-    ReqRes -- Yes --> DenyMissingRes["DENY (resource required)"]
-    ReqRes -- No --> DirectCheck
-
-    PolicyLookup -- No --> DirectCheck{"In direct\npermission Set? O(1)"}
-    DirectCheck -- Yes --> AllowDirect["ALLOW (matchedType: 'direct')"]
-
-    DirectCheck -- No --> RoleCheck{"Granted via\neffectiveRoles? O(1)"}
-    RoleCheck -- Yes --> AllowRole["ALLOW (matchedType: 'role_permission')"]
-
-    RoleCheck -- No --> WildcardCheck{"Matches precompiled\nwildcard (*, **, ?)\nLinear-time ReDoS-safe"}
-    WildcardCheck -- Yes --> AllowWild["ALLOW (matchedType: 'wildcard')"]
-    WildcardCheck -- No --> DenyDefault["DENY (matchedType: 'none')"]
-
-    AllowPolicy --> Audit["Emit onCheck / onDenied\n& DevTools Audit Stream"]
-    AllowDirect --> Audit
-    AllowRole --> Audit
-    AllowWild --> Audit
-    DeniedExplicit --> Audit
-    DenyPolicy --> Audit
-    DenyDefault --> Audit
-```
+Every authorization check follows a fail-closed IAM precedence order: **Explicit Deny → ABAC Policy → Direct & Role Hierarchy → Wildcards → Decision**, with `explain()` diagnostics and observability hooks available at every step.
 
 ---
 

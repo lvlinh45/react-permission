@@ -1,6 +1,6 @@
 {
   "name": "react-permission-control",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Lightweight, type-safe RBAC/ABAC authorization library for React 18/19, Next.js RSC, and Node.js. Explicit deny, granular subscriptions, typed schema factory, multi-tenant scopes, and DevTools with zero runtime dependencies.",
   "type": "module",
   "main": "./dist/index.cjs",
