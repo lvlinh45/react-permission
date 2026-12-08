@@ -2,33 +2,41 @@ import type {
   CustomCheckFn,
   PermissionChecker,
   PermissionMode,
+  RegisteredPermission,
+  RegisteredResourceMap,
+  RegisteredRole,
+  RegisteredSubject,
   StringWithAutocomplete,
 } from '../core/types';
 
 export interface ConditionEvaluationProps<
-  TPermission extends string = string,
-  TRole extends string = string,
+  TPermission extends string = RegisteredPermission,
+  TRole extends string = RegisteredRole,
+  TSubject = RegisteredSubject,
 > {
   permission?: StringWithAutocomplete<TPermission>;
   permissions?: readonly StringWithAutocomplete<TPermission>[];
   role?: StringWithAutocomplete<TRole>;
   roles?: readonly StringWithAutocomplete<TRole>[];
   resource?: unknown;
+  scope?: string;
   mode?: PermissionMode;
   not?: boolean;
-  check?: CustomCheckFn<TPermission, TRole>;
+  check?: CustomCheckFn<TPermission, TRole, TSubject>;
 }
 
 /**
- * Shared evaluation logic for permission and role conditions.
+ * Shared evaluation logic for permission, role, scope, ABAC resource, and predicate conditions.
  * Used by <Can />, <Cannot />, and <PermissionSwitch />.
  */
 export function evaluateCondition<
-  TPermission extends string = string,
-  TRole extends string = string,
+  TPermission extends string = RegisteredPermission,
+  TRole extends string = RegisteredRole,
+  TSubject = RegisteredSubject,
+  TResources extends Record<string, unknown> = RegisteredResourceMap,
 >(
-  props: ConditionEvaluationProps<TPermission, TRole>,
-  checker: PermissionChecker<TPermission, TRole>,
+  props: ConditionEvaluationProps<TPermission, TRole, TSubject>,
+  baseChecker: PermissionChecker<TPermission, TRole, TSubject, TResources>,
 ): boolean {
   const {
     permission,
@@ -36,10 +44,13 @@ export function evaluateCondition<
     role,
     roles,
     resource,
+    scope,
     mode = 'all',
     not = false,
     check,
   } = props;
+
+  const checker = scope ? baseChecker.forScope(scope) : baseChecker;
 
   let hasPermissionCondition = false;
   let permissionConditionMet = true;
@@ -47,7 +58,7 @@ export function evaluateCondition<
   // Single permission evaluation
   if (typeof permission === 'string') {
     hasPermissionCondition = true;
-    permissionConditionMet = checker.can(permission, resource);
+    permissionConditionMet = checker.can(permission, resource as never);
   }
 
   // Multiple permissions evaluation
@@ -55,8 +66,8 @@ export function evaluateCondition<
     hasPermissionCondition = true;
     const multiPermissionMet =
       mode === 'any'
-        ? permissions.some((p) => checker.can(p, resource))
-        : permissions.every((p) => checker.can(p, resource));
+        ? checker.hasAnyPermission(permissions, resource)
+        : checker.hasAllPermissions(permissions, resource);
 
     permissionConditionMet = permissionConditionMet && multiPermissionMet;
   }

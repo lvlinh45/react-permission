@@ -1,26 +1,36 @@
 export { createPermissionChecker } from './checker';
 export { resolveRoleHierarchy } from './hierarchy';
+export type { ResolvedRoleHierarchy } from './hierarchy';
 export { normalizeIdentifiers } from './normalize';
-export { matchesWildcard } from './wildcard';
+export {
+  compileWildcardMatcher,
+  isWildcardPattern,
+  matchesWildcard,
+} from './wildcard';
 
 export type {
-  CanProps,
-  CanRenderProp,
   CustomCheckFn,
-  PermissionCaseProps,
+  PermissionAuditEvent,
   PermissionCheckContext,
   PermissionChecker,
   PermissionCheckerOptions,
-  PermissionDefaultProps,
+  PermissionErrorContext,
   PermissionExplanation,
   PermissionMode,
-  PermissionProviderProps,
-  PermissionSwitchProps,
+  PermissionRegistry,
+  PermissionScopeConfig,
+  PermissionScopesMap,
+  PermissionSnapshot,
   PoliciesMap,
   PolicyFn,
+  PolicyStrategy,
+  RegisteredPermission,
+  RegisteredResourceMap,
+  RegisteredRole,
+  RegisteredSubject,
+  ResourceFor,
   RoleHierarchy,
   RolePermissionsMap,
   StringWithAutocomplete,
-  WithPermissionOptions,
-  WithRoleOptions,
+  WildcardOptions,
 } from './types';

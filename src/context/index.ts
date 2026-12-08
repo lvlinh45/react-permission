@@ -1,2 +1,6 @@
-export { PermissionContext } from './PermissionContext';
+export {
+  PermissionContext,
+  PermissionLoadingFallbackContext,
+  PermissionStoreContext,
+} from './PermissionContext';
 export { PermissionProvider } from './PermissionProvider';

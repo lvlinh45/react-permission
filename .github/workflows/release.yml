@@ -139,8 +139,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -n "${NODE_AUTH_TOKEN}" ]; then
-            echo "Publishing to NPM registry..."
-            npm publish --access public
+            echo "Publishing to NPM registry with provenance..."
+            npm publish --provenance --access public
           else
             echo "NPM_TOKEN secret is not configured in GitHub Secrets. Skipping npm publish."
           fi

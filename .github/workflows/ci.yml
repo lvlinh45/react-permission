@@ -10,7 +10,7 @@ on:
 
 jobs:
   validate:
-    name: Typecheck, Lint & Test
+    name: Typecheck, Lint, Test & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -37,3 +37,22 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Verify Subpath Exports & RSC Boundaries
+        run: |
+          node -e '
+            const fs = require("fs");
+            const coreJs = fs.readFileSync("dist/core.js", "utf8");
+            const indexJs = fs.readFileSync("dist/index.js", "utf8");
+            const devtoolsJs = fs.readFileSync("dist/devtools.js", "utf8");
+            if (/\bfrom\s*["'\'']react["'\'']/.test(coreJs)) {
+              throw new Error("dist/core.js must not import react");
+            }
+            if (!indexJs.startsWith("\"use client\";")) {
+              throw new Error("dist/index.js must begin with \"use client\";");
+            }
+            if (!devtoolsJs.startsWith("\"use client\";")) {
+              throw new Error("dist/devtools.js must begin with \"use client\";");
+            }
+            console.log("Subpath export & RSC boundary checks passed!");
+          '

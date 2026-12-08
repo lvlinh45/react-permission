@@ -1,63 +1,155 @@
 <div align="center">
 
-# 🛡️ react-permission-control
+# react-permission-control
 
-**The lightweight, type-safe authorization library for React applications.**
+**Type-safe, zero-dependency RBAC & ABAC authorization for React 18/19, Next.js App Router (RSC), and Node.js.**
 
 [![npm version](https://img.shields.io/npm/v/react-permission-control.svg?style=flat-square)](https://www.npmjs.com/package/react-permission-control)
-[![bundle size](https://img.shields.io/bundlephobia/minzip/react-permission-control?style=flat-square&color=success)](https://bundlephobia.com/package/react-permission-control)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Types-blue.svg?style=flat-square)](https://www.typescriptlang.org/)
+[![core size](https://img.shields.io/badge/core%20gzip-3.4%20KB-brightgreen?style=flat-square)](https://bundlephobia.com/package/react-permission-control)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Types-blue?style=flat-square)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-18%20%7C%2019%20%7C%20RSC-61dafb?style=flat-square)](https://react.dev/)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-success?style=flat-square)](https://www.npmjs.com/package/react-permission-control)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://github.com/lvlinh45/react-permission/pulls)
 
 <p align="center">
-  Control UI rendering, component visibility, and application logic declaratively with RBAC/ABAC rules, transitive role hierarchies, fine-grained resource policies, switch-case guards, wildcards, and async loading state.
+  Declarative UI guards, granular <code>useSyncExternalStore</code> subscriptions, IAM explicit deny rules, transitive role hierarchies, stateless ABAC policies, multi-tenant scopes, SSR snapshot hydration, and interactive DevTools.
 </p>
 
-[Installation](#-installation) • [Quick Start](#-quick-start) • [What's New in v1.1.0](#-whats-new-in-v110) • [Usage Recipes](#-usage-recipes) • [TypeScript Guide](#-typescript-guide) • [API Reference](#-api-reference) • [Release Workflow](#-automated-git-tagging--release-workflow)
+[Architecture](#architecture) • [Quick Start](#quick-start) • [What's New in v2.0](#whats-new-in-v20) • [Guides & Recipes](#guides--recipes) • [TypeScript](#typescript-guide) • [API Reference](#api-reference) • [Migration Guide](#migrating-from-v1-to-v2)
 
 </div>
 
 ---
 
-## 🚀 Why react-permission-control?
+## Why `react-permission-control`?
 
-Most access-control solutions in React are either **too heavyweight and complex** (requiring extensive policy DSLs and boilerplate) or **too primitive** (custom context wrappers that cause unnecessary re-renders and lack type safety).
+Most React authorization libraries force an awkward trade-off: heavyweight policy DSLs with large runtime footprints, or naive React Context wrappers that re-render the entire component tree on every state update and break in Next.js Server Components.
 
-`react-permission-control` strikes the sweet spot:
+`react-permission-control` v2 is engineered from the ground up as a **modular, full-stack authorization platform**:
 
-| Feature | `react-permission-control` | CASL (`@casl/react`) | Custom Context Boilerplate |
+| Capability | `react-permission-control` v2 | `@casl/react` | Custom Context Wrapper |
 | :--- | :---: | :---: | :---: |
-| **Bundle Size** | **< 2.0 KB** (gzipped) | ~8 KB | Varies |
-| **Dependencies** | **0** (Only React peer) | Multiple | 0 |
-| **TypeScript Autocomplete** | **Native Generics** | Requires complex types | Manual |
-| **Lookup Speed** | **$O(1)$ Hash Set + Fast Wildcard** | Rule iteration | $O(N)$ Array scans |
-| **Role Hierarchy** | **Built-in Transitive RBAC** | Manual | Manual |
-| **ABAC Resource Policies** | **Built-in (`policies` + `resource`)** | Complex rule DSL | Manual |
-| **Switch-Case Authorization** | **`<Can.Switch>` & `<PermissionSwitch>`** | None | Manual |
-| **Async Loading Handling** | **First-class (`isLoading`, `loadingFallback`)** | Manual | Manual |
-| **Diagnostics & Explanations**| **`checker.explain()`** | Complex | Manual |
-| **Wildcards & Globbing** | **Built-in (`*`, `posts.*`)** | Custom matcher | Manual |
-| **Role-Permission Matrix** | **Built-in (`rolePermissions`)** | Custom definitions | Manual |
-| **HOCs & Direct Hooks** | **`withPermission`, `useCan`, etc.** | Limited | Manual |
-| **Standalone Engine** | **Included** (`createPermissionChecker`) | Included | Manual |
-| **Render Prop & Fallback** | **First-class** | Component wrapper | Manual |
-| **React 18 & 19 Ready** | **Yes** | Yes | Depends |
-| **SSR / Next.js / Remix Safe** | **Yes (Zero Browser Globals)** | Yes | Depends |
+| **Runtime Dependencies** | **0** (React peer only) | Multiple | 0 |
+| **Bundle Footprint (minified + gzip)** | **3.4 KB** (`/core`) • **7.8 KB** (full React) | ~8–10 KB | Varies |
+| **Next.js App Router (RSC / Edge)** | **Subpath `/core` + `"use client"` boundary** | Manual setup | Manual setup |
+| **Re-Render Performance** | **Granular `useSyncExternalStore` selectors** | Context / Observer | Full tree re-render |
+| **Explicit Deny (IAM)** | **Built-in (`!perm` & `denyPermissions`)** | `cannot()` rules | Manual |
+| **Role Hierarchy** | **Transitive DAG with cycle protection** | Manual | Manual |
+| **ABAC & Shared Policies** | **Stateless `subject` + typed `ResourceMap`** | Mongo-like DSL | Manual |
+| **Wildcards / Globs** | **ReDoS-safe linear matcher (`*`, `**`, `?`)** | Custom | Manual |
+| **Multi-Tenant Scopes** | **Built-in `scopes` + `forScope()` + `inherit`** | Manual | Manual |
+| **TypeScript DX** | **`createPermissions()` factory + Registry** | Complex generics | Manual |
+| **Diagnostics & DevTools** | **`explain()`, `useExplain()`, `/devtools`** | Limited | None |
+| **SSR Hydration** | **`toSnapshot()` / `snapshot` prop** | Manual | Manual |
 
 ---
 
-## 📦 Installation
+## Architecture
+
+### 1. System & Subpath Package Architecture
+
+`react-permission-control` separates its pure authorization engine from React client primitives and developer tooling via standard Node.js `exports` subpaths:
+
+```mermaid
+flowchart TB
+    subgraph Server["Server / Edge / Node.js Runtime"]
+        Core["react-permission-control/core\n(Zero React Imports • 3.4 KB gzip)"]
+        SharedPolicies["Shared ABAC Policies\n& Role Matrix"]
+        RSC["Next.js RSC / Middleware\nExpress / NestJS / Workers"]
+        SharedPolicies --> Core
+        Core --> RSC
+    end
+
+    Snapshot["JSON PermissionSnapshot\nchecker.toSnapshot()"]
+    RSC -->|"SSR / RSC Serialization"| Snapshot
+
+    subgraph Client["React 18 & 19 Client Runtime ('use client')"]
+        Provider["PermissionProvider\n(Hydrates snapshot, merges inherit & scopes)"]
+        Store["PermissionStore\n(External Store • useSyncExternalStore)"]
+
+        subgraph Selectors["Granular Selector Subscriptions (Zero Unnecessary Re-renders)"]
+            Hooks["useCan / useCannot / useHasRole\nuseExplain / useGuardedCallback"]
+            Components["Can / Cannot / Can.Switch\nwithPermission / withRole"]
+            Factory["createPermissions() Factory\n(Schema-Bound Typed API)"]
+        end
+
+        Snapshot --> Provider
+        Core --> Provider
+        Provider --> Store
+        Store -->|"Object.is / Shallow Diff"| Hooks
+        Store -->|"Slice Subscription"| Components
+        Factory -.->|"Binds Types Once"| Provider
+        Factory -.->|"Binds Types Once"| Hooks
+        Factory -.->|"Binds Types Once"| Components
+    end
+
+    subgraph Dev["Development Only (0 KB in Production)"]
+        DevTools["react-permission-control/devtools\n(Live Inspector, Impersonator & Audit Log)"]
+    end
+
+    Store <-->|"Live Override & Audit Stream"| DevTools
+```
+
+### 2. Authorization Evaluation Pipeline
+
+Every call to `can()`, `cannot()`, `explain()`, or `<Can />` follows a deterministic, fail-closed **IAM Deny-Overrides-Allow** evaluation order:
+
+```mermaid
+flowchart TD
+    Start(["can(permission, resource?)"]) --> Validate{"Valid non-empty\nstring?"}
+    Validate -- No --> DenyInvalid["DENY (matchedType: 'none')"]
+
+    Validate -- Yes --> DenyCheck{"Matches Explicit Deny?\n(direct / role / wildcard '!')"}
+    DenyCheck -- Yes --> DeniedExplicit["DENY\n(denied_explicit / denied_wildcard)"]
+
+    DenyCheck -- No --> PolicyLookup{"Matching ABAC Policy?\n(exact or precompiled wildcard)"}
+    PolicyLookup -- Yes --> HasResource{"resource !== undefined?"}
+
+    HasResource -- Yes --> Strategy{"policyStrategy ==\n'requireBase'?"}
+    Strategy -- Yes --> CheckBaseFirst{"Has Base RBAC\nPermission?"}
+    CheckBaseFirst -- No --> DenyNoBase["DENY (base permission required)"]
+    CheckBaseFirst -- Yes --> RunPolicy["Evaluate policy(resource, ctx)"]
+    Strategy -- No --> RunPolicy
+    RunPolicy --> PolicyResult{"Returns true?"}
+    PolicyResult -- Yes --> AllowPolicy["ALLOW (matchedType: 'policy')"]
+    PolicyResult -- No / Error --> DenyPolicy["DENY (onError invoked if thrown)"]
+
+    HasResource -- No --> ReqRes{"requireResourceForPolicy\nenabled?"}
+    ReqRes -- Yes --> DenyMissingRes["DENY (resource required)"]
+    ReqRes -- No --> DirectCheck
+
+    PolicyLookup -- No --> DirectCheck{"In direct\npermission Set? O(1)"}
+    DirectCheck -- Yes --> AllowDirect["ALLOW (matchedType: 'direct')"]
+
+    DirectCheck -- No --> RoleCheck{"Granted via\neffectiveRoles? O(1)"}
+    RoleCheck -- Yes --> AllowRole["ALLOW (matchedType: 'role_permission')"]
+
+    RoleCheck -- No --> WildcardCheck{"Matches precompiled\nwildcard (*, **, ?)\nLinear-time ReDoS-safe"}
+    WildcardCheck -- Yes --> AllowWild["ALLOW (matchedType: 'wildcard')"]
+    WildcardCheck -- No --> DenyDefault["DENY (matchedType: 'none')"]
+
+    AllowPolicy --> Audit["Emit onCheck / onDenied\n& DevTools Audit Stream"]
+    AllowDirect --> Audit
+    AllowRole --> Audit
+    AllowWild --> Audit
+    DeniedExplicit --> Audit
+    DenyPolicy --> Audit
+    DenyDefault --> Audit
+```
+
+---
+
+## Installation
 
 ```bash
 # npm
 npm install react-permission-control
 
-# yarn
-yarn add react-permission-control
-
 # pnpm
 pnpm add react-permission-control
+
+# yarn
+yarn add react-permission-control
 
 # bun
 bun add react-permission-control
@@ -65,55 +157,115 @@ bun add react-permission-control
 
 ---
 
-## ✨ What's New in v1.1.0
+## What's New in v2.0
 
-- 👑 **Multi-Level Transitive Role Hierarchy (`roleHierarchy`)**: Define role inheritance graphs (e.g., `superadmin` -> `admin` -> `editor` -> `user`) with automatic cycle protection and inherited permission propagation.
-- 🛡️ **ABAC / Resource-Based Policies (`policies` & `resource`)**: Evaluate fine-grained rules on resource data instances (e.g., `<Can permission="posts.edit" resource={post} />` and `useCan('posts.edit', post)`).
-- 🔀 **Declarative Switch-Case Authorization (`<Can.Switch>` / `<PermissionSwitch>`)**: Cleanly render the first matching branch with `<Can.Case>` and `<Can.Default>`, eliminating nested ternaries.
-- 🌐 **Scoped Nested Providers (`inherit={true}`)**: Effortlessly cascade and merge roles, permissions, policies, and hierarchies across workspaces, organizations, and sub-modules.
-- ⏳ **First-Class Async & Loading Support (`isLoading`, `loadingFallback`)**: Seamlessly handle API token fetches without flashing unauthorized fallbacks.
-- 🔍 **Diagnostics & Explain Engine (`checker.explain()`)**: Detailed reasons and matched rule origins for instant debugging and developer tooling.
+- **Subpath Exports & Next.js RSC Ready**: Import pure server/edge logic from `react-permission-control/core` (zero React imports), client UI from `react-permission-control` (`"use client"`), and dev overlays from `react-permission-control/devtools`.
+- **IAM Explicit Deny**: Revoke permissions from wildcards, roles, or policies using `!permission` syntax or `denyPermissions`.
+- **Granular Re-Render Performance**: Powered by an external `PermissionStore` and React's `useSyncExternalStore` — changing unrelated permissions no longer re-renders unaffected `<Can>` or `useCan()` consumers.
+- **Zero-Boilerplate TypeScript**: Bind `permissions`, `roles`, `subject`, and `resources` once via `createPermissions<Schema>()` (or global `PermissionRegistry` augmentation).
+- **Stateless Full-Stack ABAC**: Pass `subject` into the provider/checker so policies stay pure and shareable across frontend and backend, with optional `policyStrategy: 'requireBase'` and `requireResourceForPolicy: true`.
+- **Multi-Tenant Scopes & SSR Hydration**: Evaluate workspace/org rules via `scopes` + `forScope()` / `useScopedPermission()`, and hydrate SSR state cleanly with `toSnapshot()` / `snapshot`.
+- **New Ergonomic Hooks**: `useExplain()`, `useGuardedCallback()`, `useAuthorizedItems()`, and `useScopedPermission()`.
+- **ReDoS-Safe Linear-Time Wildcards**: Iterative glob matching with `segmentWildcard` mode (`*` vs `**`) and `?` support.
+- **Interactive DevTools**: Live role/permission impersonation, `explain()` tester, and audit log viewer.
 
 ---
 
-## ⚡ Quick Start
+## Quick Start
 
-### 1. Setup Provider
+### 1. Define Your Typed Authorization Schema Once
 
-Wrap your app with `<PermissionProvider />`:
+Create a central `auth.ts` file using `createPermissions()` to eliminate repetitive generics across your entire application:
+
+```ts
+// src/auth.ts
+import { createPermissions } from 'react-permission-control';
+
+export interface User {
+  id: string;
+  department: string;
+}
+
+export interface Post {
+  id: string;
+  authorId: string;
+  status: 'draft' | 'published';
+}
+
+export type AppPermission =
+  | 'posts.read'
+  | 'posts.create'
+  | 'posts.edit'
+  | 'posts.delete'
+  | 'users.manage'
+  | 'billing.view'
+  | 'billing.manage';
+
+export type AppRole = 'superadmin' | 'admin' | 'editor' | 'viewer';
+
+export const {
+  PermissionProvider,
+  Can,
+  Cannot,
+  useCan,
+  useCannot,
+  useHasRole,
+  useExplain,
+  useGuardedCallback,
+  useAuthorizedItems,
+  useScopedPermission,
+  usePermission,
+  withPermission,
+  withRole,
+  createChecker,
+} = createPermissions<{
+  permissions: AppPermission;
+  roles: AppRole;
+  subject: User;
+  resources: {
+    'posts.edit': Post;
+    'posts.delete': Post;
+  };
+}>();
+```
+
+### 2. Wrap Your App with `<PermissionProvider />`
 
 ```tsx
-import React from 'react';
-import { PermissionProvider } from 'react-permission-control';
-import App from './App';
+import { PermissionProvider } from './auth';
 
-export function Root() {
-  const user = {
-    roles: ['superadmin'],
-    permissions: ['analytics.view'],
-  };
+const roleHierarchy = {
+  superadmin: ['admin'],
+  admin: ['editor'],
+  editor: ['viewer'],
+} as const;
 
+const rolePermissions = {
+  viewer: ['posts.read'],
+  editor: ['posts.create', 'posts.edit'],
+  admin: ['posts.*', 'users.manage'],
+  superadmin: ['*'],
+} as const;
+
+// Stateless policies — can be imported on both frontend and backend!
+const policies = {
+  'posts.edit': (post, { subject, hasRole }) =>
+    post.authorId === subject?.id || hasRole('admin'),
+  'posts.delete': (post, { subject, hasRole }) =>
+    (post.authorId === subject?.id && post.status === 'draft') || hasRole('admin'),
+};
+
+export function Root({ user, isLoading }: { user: User & { roles: AppRole[] }; isLoading: boolean }) {
   return (
     <PermissionProvider
-      permissions={user.permissions}
+      subject={user}
       roles={user.roles}
-      // 1. Role hierarchy (superadmin automatically inherits admin & editor)
-      roleHierarchy={{
-        superadmin: ['admin'],
-        admin: ['editor'],
-        editor: ['viewer'],
-      }}
-      // 2. Role-to-permissions matrix
-      rolePermissions={{
-        admin: ['users.*', 'posts.delete'],
-        editor: ['posts.create', 'posts.edit'],
-        viewer: ['posts.read'],
-      }}
-      // 3. ABAC resource policies
-      policies={{
-        'posts.edit': (post, { hasRole }) =>
-          post.authorId === user.id || hasRole('admin'),
-      }}
+      permissions={['billing.view', '!posts.delete']} // Explicit deny overrides wildcards
+      roleHierarchy={roleHierarchy}
+      rolePermissions={rolePermissions}
+      policies={policies}
+      isLoading={isLoading}
+      loadingFallback={<div>Loading permissions...</div>}
     >
       <App />
     </PermissionProvider>
@@ -121,402 +273,393 @@ export function Root() {
 }
 ```
 
-### 2. Declarative UI with `<Can />`, `<Cannot />`, and `<Can.Switch />`
+### 3. Guard UI Declaratively & Imperatively
 
 ```tsx
-import { Can, Cannot } from 'react-permission-control';
+import { Can, Cannot, useCan, useExplain, useGuardedCallback } from './auth';
+import type { Post } from './auth';
 
-export function Dashboard({ post }) {
+export function PostToolbar({ post }: { post: Post }) {
+  // TypeScript infers `resource` must be `Post`!
+  const canEdit = useCan('posts.edit', { resource: post });
+  const deleteInfo = useExplain('posts.delete', { resource: post });
+
+  const handleDelete = useGuardedCallback(
+    'posts.delete',
+    () => deletePostApi(post.id),
+    {
+      resource: post,
+      onDenied: ({ reason }) => alert(reason),
+    },
+  );
+
   return (
     <div>
-      {/* 1. Wildcard matching (matches 'posts.*' or 'posts.create') */}
-      <Can permission="posts.create">
-        <button>+ New Post</button>
-      </Can>
+      {canEdit && <button>Edit Post</button>}
 
-      {/* 2. ABAC Resource check */}
-      <Can permission="posts.edit" resource={post}>
-        <button>Edit This Post</button>
-      </Can>
+      <button disabled={!deleteInfo.allowed} title={deleteInfo.reason} onClick={handleDelete}>
+        Delete Post
+      </button>
 
-      {/* 3. With fallback UI */}
-      <Can
-        permission="posts.delete"
-        fallback={<p className="text-muted">Deletion requires admin privileges.</p>}
-      >
-        <button className="btn-danger">Delete Post</button>
-      </Can>
-
-      {/* 4. Switch-Case Authorization */}
-      <Can.Switch fallback={<GuestBanner />}>
-        <Can.Case role="superadmin">
-          <SuperAdminConsole />
+      <Can.Switch fallback={<p>Guest mode</p>}>
+        <Can.Case role="admin">
+          <AdminBanner />
         </Can.Case>
-        <Can.Case role="editor">
-          <EditorWorkspace />
+        <Can.Case permission="posts.create">
+          <AuthorBanner />
         </Can.Case>
         <Can.Default>
-          <StandardUserView />
+          <ViewerBanner />
         </Can.Default>
       </Can.Switch>
 
-      {/* 5. Inverse rendering with <Cannot /> */}
       <Cannot permission="billing.manage">
-        <div className="banner">Upgrade to Pro to unlock billing reports.</div>
+        <UpgradeBanner />
       </Cannot>
     </div>
   );
 }
 ```
 
-### 3. Clean Checks with Hooks
-
-```tsx
-import { useCan, useCannot, useHasRole, usePermission } from 'react-permission-control';
-
-export function ActionToolbar({ post }) {
-  // Direct checks with optional ABAC resource evaluation
-  const canEdit = useCan('posts.edit', post);
-  const cannotDelete = useCannot('posts.delete');
-  const isAdmin = useHasRole('admin');
-
-  // Full checker engine
-  const { explain, isLoading } = usePermission();
-
-  if (isLoading) return <div>Loading permissions...</div>;
-
-  // Diagnostics / debugging:
-  console.log(explain('posts.edit', post));
-  // => { allowed: true, reason: 'Granted by resource policy for "posts.edit"', matchedType: 'policy' }
-
-  return (
-    <div>
-      {canEdit && <button>Edit Post</button>}
-      {cannotDelete && <small>Read-only mode active</small>}
-      {isAdmin && <span className="badge">Admin</span>}
-    </div>
-  );
-}
-```
-
 ---
 
-## 📖 Usage Recipes
+## Guides & Recipes
 
-### 1. Multi-Level Role Hierarchy (`roleHierarchy`)
+### 1. Explicit Deny (IAM Deny-Overrides-Allow)
 
-In real-world applications, roles form a hierarchy: a `superadmin` possesses all permissions of an `admin`, who possesses all permissions of an `editor`.
-
-```tsx
-<PermissionProvider
-  roles={['superadmin']}
-  roleHierarchy={{
-    superadmin: ['admin'],
-    admin: ['editor', 'support'],
-    editor: ['viewer'],
-  }}
-  rolePermissions={{
-    viewer: ['posts.read'],
-    editor: ['posts.create', 'posts.edit'],
-    admin: ['posts.delete', 'users.manage'],
-    superadmin: ['system.config'],
-  }}
->
-  {/* Allowed! Automatically inherited across the hierarchy */}
-  <Can role="viewer"><ViewerToolbar /></Can>
-  <Can permission="posts.edit"><EditPostButton /></Can>
-</PermissionProvider>
-```
-
-### 2. ABAC & Resource-Based Policies (`policies` + `resource`)
-
-Attribute-Based Access Control (ABAC) allows conditional access based on instance attributes (e.g. checking whether `post.authorId === currentUser.id` or checking document visibility).
+Revoke specific permissions from wildcard grants, inherited roles, or ABAC policies using either inline `!` prefixes or the dedicated `denyPermissions` array:
 
 ```tsx
 <PermissionProvider
-  policies={{
-    'posts.edit': (post, { hasRole }) =>
-      post.authorId === currentUserId || hasRole('admin'),
-    'documents.read': (doc, { hasRole }) =>
-      doc.isPublic || doc.department === userDepartment || hasRole('manager'),
-  }}
+  roles={['admin']}
+  rolePermissions={{ admin: ['posts.*', 'billing.*'] }}
+  denyPermissions={['billing.refund', 'posts.delete']}
+  // Or inline: permissions={['posts.*', '!posts.delete']}
 >
-  {/* Evaluates the policy on the specific post object */}
-  <Can permission="posts.edit" resource={post}>
-    <EditPostForm post={post} />
-  </Can>
+  <App />
 </PermissionProvider>
 ```
 
-### 3. Switch-Case Authorization (`<Can.Switch>` / `<PermissionSwitch>`)
+Explicit denies always take precedence over grants and report `matchedType: 'denied_explicit'` or `'denied_wildcard'` in `explain()`.
 
-Avoid cumbersome nested ternaries when presenting different UI tiers based on user rank:
+### 2. Stateless ABAC Policies & Strict Strategies
 
-```tsx
-import { Can } from 'react-permission-control';
-
-<Can.Switch fallback={<AccessDenied />}>
-  <Can.Case role="superadmin">
-    <SuperAdminPanel />
-  </Can.Case>
-  <Can.Case role="manager" permission="reports.view">
-    <ManagerDashboard />
-  </Can.Case>
-  <Can.Case permission="posts.read">
-    <ReaderDashboard />
-  </Can.Case>
-  <Can.Default>
-    <PublicLandingPage />
-  </Can.Default>
-</Can.Switch>
-```
-
-### 4. Scoped Nested Providers (`inherit={true}`)
-
-Ideal for multi-tenant, workspace-oriented SaaS applications. Inner modules can inherit organization-wide permissions and inject workspace-specific roles:
-
-```tsx
-{/* Global Organization Provider */}
-<PermissionProvider roles={['member']} permissions={['org.view']}>
-  <Navigation />
-
-  {/* Scoped Project Provider */}
-  <PermissionProvider
-    inherit={true}
-    roles={['project_lead']}
-    permissions={['project.billing.view']}
-  >
-    {/* Has BOTH 'member' AND 'project_lead' roles! */}
-    <ProjectSettings />
-  </PermissionProvider>
-</PermissionProvider>
-```
-
-### 5. Async & Loading State Handling
-
-When user permissions are loaded asynchronously from an authentication API, `<Can>` will render `loadingFallback` instead of flashing forbidden `fallback`:
-
-```tsx
-<PermissionProvider
-  isLoading={isUserLoading}
-  loadingFallback={<SkeletonLoader />}
-  permissions={user?.permissions}
-  roles={user?.roles}
->
-  {/* Shows SkeletonLoader until isUserLoading is false */}
-  <Can permission="dashboard.view" fallback={<Navigate to="/login" />}>
-    <Dashboard />
-  </Can>
-</PermissionProvider>
-```
-
-### 6. Diagnostics & Debugging with `explain()`
-
-Understand exactly why a permission check allowed or denied access:
+By passing `subject` into `PermissionProvider` (or `createPermissionChecker`), ABAC policies no longer need closures over component state and can be shared directly with your backend API:
 
 ```ts
-const { explain } = usePermission();
+import { createPermissionChecker } from 'react-permission-control/core';
 
-console.log(explain('posts.delete'));
-// {
-//   allowed: true,
-//   reason: 'Granted by role "admin" (inherited via role "superadmin") for permission "posts.delete"',
-//   matchedType: 'role_permission',
-//   role: 'admin',
-//   inheritedViaRole: 'superadmin'
-// }
+const checker = createPermissionChecker({
+  subject: currentUser,
+  permissions: ['docs.edit'],
+  policies: {
+    'docs.edit': (doc: Doc, { subject, hasRole }) =>
+      doc.ownerId === subject?.id || hasRole('admin'),
+  },
+  // Require BOTH the base RBAC permission AND the ABAC policy to pass:
+  policyStrategy: 'requireBase',
+  // Prevent accidentally bypassing the policy if `resource` is omitted:
+  requireResourceForPolicy: true,
+});
+
+checker.can('docs.edit'); // false (resource required by policy)
+checker.can('docs.edit', myDoc); // true
 ```
 
-### 7. Wildcard & Scope Patterns
+### 3. Next.js App Router (RSC + SSR Hydration)
 
-`react-permission-control` allows flexible globbing:
-- `*` - Superuser (matches everything).
-- `posts.*` - Matches `posts.read`, `posts.create`, `posts.delete`.
-- `users:*:view` - Matches `users:profile:view`, `users:settings:view`.
+Evaluate permissions on the server using the zero-React `/core` subpath, serialize the state with `toSnapshot()`, and hydrate the client provider without loading flashes:
 
 ```tsx
-<PermissionProvider permissions={['posts.*', 'billing:view:*']}>
-  <Can permission="posts.export">
-    <ExportButton />
+// app/layout.tsx (Next.js Server Component — zero client JS)
+import { createPermissionChecker } from 'react-permission-control/core';
+import { ClientAuthProvider } from './ClientAuthProvider';
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = await getServerSession();
+
+  const serverChecker = createPermissionChecker({
+    subject: session.user,
+    roles: session.roles,
+    permissions: session.permissions,
+    roleHierarchy,
+    rolePermissions,
+    scopes: session.workspaceScopes,
+  });
+
+  if (!serverChecker.can('app.access')) {
+    redirect('/unauthorized');
+  }
+
+  // JSON-safe snapshot passed from Server Component to Client Component
+  const snapshot = serverChecker.toSnapshot();
+
+  return (
+    <html>
+      <body>
+        <ClientAuthProvider snapshot={snapshot}>{children}</ClientAuthProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+```tsx
+// app/ClientAuthProvider.tsx
+'use client';
+
+import type { PermissionSnapshot } from 'react-permission-control';
+import { PermissionProvider } from './auth';
+import { sharedPolicies } from './policies';
+
+export function ClientAuthProvider({
+  snapshot,
+  children,
+}: {
+  snapshot: PermissionSnapshot;
+  children: React.ReactNode;
+}) {
+  return (
+    <PermissionProvider snapshot={snapshot} policies={sharedPolicies}>
+      {children}
+    </PermissionProvider>
+  );
+}
+```
+
+### 4. Multi-Tenant Scopes & Nested Providers
+
+Handle multi-workspace SaaS applications either declaratively via `scopes` (no extra providers required) or via nested `<PermissionProvider inherit={true}>`:
+
+```tsx
+<PermissionProvider
+  roles={['member']}
+  rolePermissions={{
+    member: ['org.view'],
+    workspace_admin: ['billing.manage', 'members.invite'],
+  }}
+  scopes={{
+    'ws-alpha': { roles: ['workspace_admin'] },
+    'ws-beta': { denyPermissions: ['org.view'] },
+  }}
+>
+  <Can permission="billing.manage" scope="ws-alpha">
+    <BillingSettings workspaceId="ws-alpha" />
   </Can>
 </PermissionProvider>
 ```
 
-### 8. Higher-Order Components (HOC)
-
-Protect components or route elements cleanly:
+Or imperatively with `useScopedPermission(workspaceId)`:
 
 ```tsx
-import { withPermission, withRole } from 'react-permission-control';
+const wsAuth = useScopedPermission(activeWorkspaceId);
+const canInvite = wsAuth.can('members.invite');
+```
 
-export const AdminOnlyPanel = withRole(SettingsPanel, 'admin', {
-  fallback: <AccessDeniedPage />,
+### 5. Filtering Menus, Tabs & Collections
+
+Use `useAuthorizedItems` (or `checker.filterAllowed` on the server) to filter navigation items cleanly. Items returning `null` or `undefined` are treated as unrestricted:
+
+```tsx
+const NAV_ITEMS = [
+  { label: 'Home', href: '/', permission: null },
+  { label: 'Analytics', href: '/analytics', permission: 'analytics.view' },
+  { label: 'Billing', href: '/billing', permission: 'billing.manage' },
+] as const;
+
+function Sidebar() {
+  const visibleItems = useAuthorizedItems(NAV_ITEMS, (item) => item.permission);
+  return visibleItems.map((item) => <a key={item.href} href={item.href}>{item.label}</a>);
+}
+```
+
+### 6. Segment-Aware & ReDoS-Safe Wildcards
+
+By default, `*` matches across segments (`posts.*` matches `posts.read` and `posts.comments.delete`). Enable `segmentWildcard: true` for strict hierarchical matching where `*` matches a single segment (`.`, `:`, `/`) and `**` matches multiple segments:
+
+```ts
+const checker = createPermissionChecker({
+  permissions: ['posts.*', 'audit.**', 'v?.reports.read'],
+  segmentWildcard: true,
 });
 
-export const EditUserPage = withPermission(UserEditor, 'users.edit', {
-  fallback: <Navigate to="/unauthorized" />,
+checker.can('posts.read'); // true
+checker.can('posts.comments.delete'); // false (requires 'posts.**')
+checker.can('audit.logs.export.csv'); // true
+checker.can('v2.reports.read'); // true
+```
+
+### 7. Higher-Order Components with `forwardRef` & Dynamic Resources
+
+```tsx
+import { withPermission, withRole } from './auth';
+
+export const ProtectedPostEditor = withPermission(PostEditor, 'posts.edit', {
+  getResource: (props) => props.post,
+  getScope: (props) => props.workspaceId,
+  fallback: <ReadOnlyNotice />,
 });
+
+export const AdminSettings = withRole(SettingsPage, 'admin', {
+  fallback: <AccessDenied />,
+});
+```
+
+### 8. Interactive DevTools (`react-permission-control/devtools`)
+
+Mount `<PermissionDevTools />` in development to inspect active roles/permissions, live-test `explain()`, monitor denied checks, and impersonate any role or `!deny` rule on the fly:
+
+```tsx
+import { PermissionDevTools } from 'react-permission-control/devtools';
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <PermissionProvider {...authProps}>
+      {children}
+      {process.env.NODE_ENV === 'development' && <PermissionDevTools position="bottom-right" />}
+    </PermissionProvider>
+  );
+}
+```
+
+### 9. Observability & Audit Hooks
+
+Capture security telemetry, policy exceptions, and denied attempts via `onCheck`, `onDenied`, and `onError`:
+
+```tsx
+<PermissionProvider
+  permissions={user.permissions}
+  policies={policies}
+  onError={(err, ctx) => Sentry.captureException(err, { extra: ctx })}
+  onDenied={(event) => analytics.track('permission_denied', event)}
+>
+  <App />
+</PermissionProvider>
 ```
 
 ---
 
-## 🛠️ TypeScript Guide
+## TypeScript Guide
 
-### Defining Strict Permission & Role Unions
+You have two ways to achieve strict project-wide type safety:
 
-Take full advantage of type safety and autocomplete throughout your codebase:
+1. **Recommended — `createPermissions<Schema>()` Factory** (shown in [Quick Start](#quick-start)): Best for full inference of `permissions`, `roles`, `subject`, and per-permission `resources` maps.
+2. **Global Module Augmentation (`PermissionRegistry`)**: Prefer direct imports from `'react-permission-control'`? Augment `PermissionRegistry` once in a `.d.ts` file:
 
-```tsx
-export type AppPermission =
-  | 'posts.read'
-  | 'posts.create'
-  | 'posts.edit'
-  | 'posts.delete'
-  | 'users.view'
-  | 'users.manage'
-  | 'billing.view'
-  | 'billing.manage';
+```ts
+// src/permissions.d.ts
+import 'react-permission-control/core';
 
-export type AppRole = 'superadmin' | 'admin' | 'editor' | 'viewer';
-
-export function MyComponent() {
-  const { can, hasRole } = usePermission<AppPermission, AppRole>();
-
-  // Full IDE autocomplete for your permissions and roles!
-  const canEdit = can('posts.edit');
-  const isAdmin = hasRole('admin');
-
-  return (
-    <Can<AppPermission, AppRole> permission="posts.delete">
-      <DeleteButton />
-    </Can>
-  );
+declare module 'react-permission-control/core' {
+  interface PermissionRegistry {
+    permissions: 'posts.read' | 'posts.edit' | 'posts.delete';
+    roles: 'admin' | 'editor' | 'viewer';
+    subject: { id: string; orgId: string };
+    resources: {
+      'posts.edit': Post;
+      'posts.delete': Post;
+    };
+  }
 }
 ```
 
 ---
 
-## 📚 API Reference
+## API Reference
 
-### `<PermissionProvider />`
+### Subpath Exports
+
+| Import Path | Environment | Gzip Size | Contents |
+| :--- | :--- | :---: | :--- |
+| `react-permission-control` | Client (`"use client"`) | ~7.8 KB (full) | Provider, `<Can>`, `<Cannot>`, `<PermissionSwitch>`, Hooks, HOCs, `createPermissions`, Core re-exports |
+| `react-permission-control/core` | Server / Edge / Node / Browser | **~3.4 KB** | `createPermissionChecker`, `resolveRoleHierarchy`, `matchesWildcard`, `compileWildcardMatcher`, `normalizeIdentifiers`, pure TS types |
+| `react-permission-control/devtools` | Client Dev Only (`"use client"`) | ~2.8 KB | `<PermissionDevTools />` |
+
+### `<PermissionProvider />` Props
 
 | Prop | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `permissions` | `readonly string[]` | `[]` | User permissions. |
-| `roles` | `readonly string[]` | `[]` | User roles. |
-| `roleHierarchy` | `RoleHierarchy` | `undefined` | Role inheritance graph (`{ admin: ['editor'] }`). |
-| `rolePermissions`| `RolePermissionsMap` | `undefined` | Role-to-permission mappings. |
-| `policies` | `PoliciesMap` | `undefined` | ABAC resource evaluation functions. |
-| `wildcard` | `boolean` | `true` | Enable wildcard glob matching (`*`, `posts.*`). |
-| `isLoading` | `boolean` | `false` | Asynchronous loading flag. |
-| `loadingFallback`| `ReactNode` | `null` | Default UI while loading. |
-| `inherit` | `boolean` | `false` | Inherit and merge parent context. |
-| `children` | `ReactNode` | *(Required)* | Child component subtree. |
+| `permissions` | `readonly string[] \| null` | `[]` | Granted permissions. Prefix with `!` to explicitly deny. |
+| `denyPermissions` | `readonly string[] \| null` | `[]` | Explicitly denied permissions (always overrides allow). |
+| `roles` | `readonly string[] \| null` | `[]` | Directly assigned user roles. |
+| `roleHierarchy` | `RoleHierarchy` | `undefined` | Transitive role inheritance graph (`{ superadmin: ['admin'] }`). |
+| `rolePermissions` | `RolePermissionsMap` | `undefined` | Role-to-permissions matrix (supports `!` deny entries). |
+| `policies` | `PoliciesMap` | `undefined` | ABAC resource policy evaluator functions. |
+| `policyStrategy` | `'override' \| 'requireBase'` | `'override'` | Whether policies stand alone or require base RBAC permission first. |
+| `requireResourceForPolicy` | `boolean` | `false` | Deny instead of falling back to RBAC when a policy exists but `resource` is omitted. |
+| `subject` | `TSubject` | `undefined` | User/subject attributes passed into all policies and `check()` predicates. |
+| `scopes` | `PermissionScopesMap` | `undefined` | Multi-tenant scope overrides accessible via `scope` prop or `forScope()`. |
+| `snapshot` | `PermissionSnapshot \| null` | `undefined` | Hydrate state from `serverChecker.toSnapshot()`. |
+| `wildcard` | `boolean` | `true` | Enable wildcard matching (`*`, `**`, `?`). |
+| `segmentWildcard` | `boolean` | `false` | Restrict single `*` to one segment (`.`, `:`, `/`) while `**` crosses segments. |
+| `isLoading` | `boolean` | `false` | Async loading state flag. |
+| `loadingFallback` | `ReactNode` | `null` | Default fallback rendered while loading. |
+| `inherit` | `boolean` | `false` | Merge parent provider's direct permissions, denies, roles, policies, and settings. |
+| `onError` / `onDenied` / `onCheck` | Callbacks | `undefined` | Lifecycle hooks for error tracking and audit telemetry. |
 
-### `<Can />` and `<Cannot />`
+### `<Can />` and `<Cannot />` Props
 
 | Prop | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `permission` | `string` | `undefined` | Single required permission. |
-| `permissions` | `readonly string[]` | `undefined` | Array of permissions to check. |
-| `role` | `string` | `undefined` | Single required role. |
-| `roles` | `readonly string[]` | `undefined` | Array of roles to check. |
-| `resource` | `unknown` | `undefined` | Resource instance evaluated against ABAC policies. |
-| `mode` | `'any' \| 'all'` | `'all'` | Evaluation mode when multiple permissions/roles are passed. |
-| `not` | `boolean` | `false` (`true` on `<Cannot>`) | Inverts the authorization decision. |
-| `check` | `(context) => boolean` | `undefined` | Custom authorization predicate function. |
-| `isLoading` | `boolean` | `context.isLoading` | Override loading state. |
-| `loadingFallback`| `ReactNode` | `context.loadingFallback` | Rendered while loading. |
-| `fallback` | `ReactNode` | `null` | Element rendered when authorization fails. |
-| `children` | `ReactNode \| CanRenderProp` | `null` | Rendered when allowed, or render prop function. |
+| `permissions` | `readonly string[]` | `undefined` | Multiple permissions to evaluate. |
+| `role` / `roles` | `string` / `readonly string[]` | `undefined` | Single or multiple required roles. |
+| `resource` | `unknown` | `undefined` | Resource instance passed to ABAC policies. |
+| `scope` | `string` | `undefined` | Evaluate against a named multi-tenant scope. |
+| `mode` | `'any' \| 'all'` | `'all'` | Multi-permission / multi-role evaluation mode. |
+| `not` | `boolean` | `false` (`true` on `<Cannot>`) | Invert the authorization decision. |
+| `check` | `(ctx) => boolean` | `undefined` | Custom predicate function. |
+| `fallback` | `ReactNode` | `null` | UI rendered when unauthorized. |
+| `isLoading` / `loadingFallback` | `boolean` / `ReactNode` | Inherited | Loading state override and fallback. |
+| `children` | `ReactNode \| ({ allowed, checker, isLoading, explanation }) => ReactNode` | `null` | Content or render prop. |
 
-### `<Can.Switch />` / `<PermissionSwitch />`
-
-| Prop | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `fallback` | `ReactNode` | `null` | Rendered if no case matches and no Default is present. |
-| `isLoading` | `boolean` | `context.isLoading` | Loading state override. |
-| `loadingFallback`| `ReactNode` | `context.loadingFallback` | Rendered while loading. |
-| `children` | `ReactNode` | `null` | `<Can.Case>` and `<Can.Default>` elements. |
-
-### Hooks
+### Hooks Summary
 
 ```ts
-// Direct Hooks
-const canEdit = useCan('posts.edit', resource?);
-const cannotDelete = useCannot('posts.delete', resource?);
-const isAdmin = useHasRole('admin');
-
-// Comprehensive Engine Hook
-const {
-  permissions,        // readonly string[] (direct permissions)
-  roles,              // readonly string[] (direct roles)
-  effectiveRoles,     // readonly string[] (direct + inherited roles)
-  isLoading,          // boolean
-  wildcard,           // boolean
-  can,                // (permission, resource?) => boolean
-  cannot,             // (permission, resource?) => boolean
-  explain,            // (permission, resource?) => PermissionExplanation
-  canAny,             // (permissions[]) => boolean
-  canAll,             // (permissions[]) => boolean
-  hasRole,            // (role) => boolean
-  hasAnyRole,         // (roles[]) => boolean
-  hasAllRoles,        // (roles[]) => boolean
-  hasAnyPermission,   // (permissions[]) => boolean
-  hasAllPermissions,  // (permissions[]) => boolean
-  check,              // (predicateFn) => boolean
-} = usePermission();
+const allowed = useCan('posts.edit', { resource, scope });
+const allowedMulti = useCan(['posts.edit', 'posts.delete'], { mode: 'any', resource, scope });
+const denied = useCannot('posts.delete', { resource, scope });
+const isAdmin = useHasRole('admin'); // or useHasRole(['admin', 'manager'], { mode: 'any', scope })
+const explanation = useExplain('posts.delete', { resource, scope });
+const safeDelete = useGuardedCallback('posts.delete', deleteFn, { resource, onDenied });
+const visibleNav = useAuthorizedItems(items, (item) => item.perm, { scope });
+const scopedChecker = useScopedPermission('workspace-123');
+const checker = usePermission();
 ```
 
 ---
 
-## 🏷️ Automated Git Tagging & Release Workflow
+## Migrating from v1 to v2
 
-Dự án hỗ trợ **tự động hóa 100% bằng GitHub Actions CI/CD** lẫn câu lệnh local nhanh:
+v2.0.0 is designed for a smooth upgrade while fixing subtle v1 edge cases:
 
-### 1. Tự động hoàn toàn bằng GitHub Actions CI/CD (Khuyên dùng 🌟)
-
-Mỗi khi bạn tăng version trong `package.json` và push/merge code vào nhánh `main`:
-1. GitHub Actions sẽ tự động chạy toàn bộ quy trình kiểm thử (`typecheck`, `lint`, `test`, `build`).
-2. Tự động kiểm tra xem tag `vX.Y.Z` đã có trên GitHub chưa. Nếu chưa có:
-   - **Tự động tạo Git Tag** (ví dụ `v1.1.2`).
-   - **Tự động tạo GitHub Release** kèm Changelog ghi chú phát hành tự động.
-   - **Tự động publish lên NPM registry**.
-
-> 💡 **Bấm nút Release trực tiếp từ giao diện GitHub Web:**
-> Bạn cũng có thể vào tab **Actions** trên GitHub Repo ➔ chọn **Release & Publish** ➔ bấm **Run workflow** và chọn kiểu bump (`patch`, `minor`, `major`). GitHub Actions sẽ tự động bump version trong `package.json`, commit, đánh tag và publish mà không cần mở terminal!
-
-#### 🔑 Cấu hình GitHub Secret để kích hoạt Auto Publish NPM:
-1. Vào repository GitHub của bạn: `Settings > Secrets and variables > Actions`.
-2. Bấm **New repository secret**.
-3. Đặt Name: `NPM_TOKEN`, Value: Điền mã NPM Automation Token của bạn.
+1. **Empty Array Checks Are Now Fail-Closed (Breaking Fix)**:
+   - In v1, `useCan([])` accidentally returned `true` due to `[].every()`. In v2, `useCan([])` returns `false` and `useCannot([])` returns `true`, matching `checker.hasAllPermissions([])`.
+2. **Preferred Options Object for `useCan` / `useCannot`**:
+   - Existing calls like `useCan('posts.edit', post)` and `useCan(['a', 'b'], 'any')` continue to work, and you can now use the unambiguous options object `useCan('posts.edit', { resource: post, scope: 'org-1' })` (especially helpful if a resource string can be `'all'` or `'any'`).
+3. **Server-Side / Next.js RSC Imports**:
+   - Switch server-only imports from `'react-permission-control'` to `'react-permission-control/core'` to avoid pulling React client context into Server Components or Edge Middleware.
+4. **Direct vs Combined Permissions**:
+   - `checker.permissions` continues to contain all active permissions (direct + role-inherited). Direct-only permissions are now exposed separately via `checker.directPermissions` (and `checker.directDenyPermissions`).
+5. **Typed Schema Factory (Optional Upgrade)**:
+   - Replace repetitive `<AppPermission, AppRole>` generics across components with a single `createPermissions<{ permissions, roles, subject, resources }>()` call.
 
 ---
 
-### 2. Tự động qua lệnh local (Tùy chọn)
-Nếu muốn thực thi nhanh từ máy local:
+## Contributing & Development
 
 ```bash
-# Tự bump version, tạo git commit, tạo git tag và push GitHub:
-npm version patch    # ví dụ: 1.1.0 -> 1.1.1
-npm version minor    # ví dụ: 1.1.0 -> 1.2.0
-npm version major    # ví dụ: 1.1.0 -> 2.0.0
-
-# Hoặc vừa bump version, đánh tag GitHub vừa publish NPM trong 1 bước:
-npm run release:patch
-npm run release:minor
-npm run release:major
+npm install
+npm run typecheck   # Strict TypeScript check
+npm run lint        # ESLint across src/, tests/, and examples/
+npm test            # Vitest unit & React component test suite
+npm run build       # Multi-entry ESM + CJS + DTS bundle via tsup
 ```
 
----
-
-## 🤝 Contributing
-
-Contributions, issues, and feature requests are welcome!
-Feel free to check the [issues page](https://github.com/lvlinh45/react-permission/issues).
+See [CHANGELOG.md](./CHANGELOG.md) for the full release history.
 
 ---
 
-## 📄 License
+## License
 
 MIT © [lvlinh45](https://github.com/lvlinh45)

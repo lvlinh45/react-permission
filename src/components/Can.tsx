@@ -1,7 +1,18 @@
 import React, { useContext } from 'react';
 import { PermissionLoadingFallbackContext } from '../context/PermissionContext';
-import type { CanProps, CanRenderProp } from '../core/types';
-import { usePermissionContext } from '../hooks/usePermissionContext';
+import type {
+  PermissionChecker,
+  PermissionExplanation,
+  RegisteredPermission,
+  RegisteredResourceMap,
+  RegisteredRole,
+  RegisteredSubject,
+} from '../core/types';
+import {
+  usePermissionSelector,
+  usePermissionStore,
+} from '../hooks/usePermissionContext';
+import type { CanProps, CanRenderProp } from '../types';
 import { evaluateCondition } from './condition';
 import {
   PermissionCase,
@@ -9,40 +20,34 @@ import {
   PermissionSwitch,
 } from './PermissionSwitch';
 
+interface CanSlice {
+  readonly allowed: boolean;
+  readonly isLoading: boolean;
+}
+
+function isCanSliceEqual(a: CanSlice, b: CanSlice): boolean {
+  return a.allowed === b.allowed && a.isLoading === b.isLoading;
+}
+
 /**
- * Declarative component for conditional rendering based on permissions, roles, ABAC policies, or custom checks.
+ * Declarative component for conditional rendering based on permissions, roles,
+ * explicit deny rules, ABAC policies, scopes, or custom predicates.
  *
- * Supports:
- * - Single permission (`permission="user.create"`)
- * - Multiple permissions (`permissions={["user.edit", "user.delete"]}`)
- * - Wildcard patterns (`permission="users.*"`)
- * - Single role (`role="admin"`)
- * - Multiple roles (`roles={["admin", "manager"]}`)
- * - ABAC Resource policies (`permission="posts.edit" resource={post}`)
- * - Logical modes (`mode="any"` or `mode="all"`, defaults to `'all'`)
- * - Inversion (`not={true}`)
- * - Custom predicate (`check={({ hasRole }) => hasRole("admin")}`)
- * - Loading state & fallback (`isLoading`, `loadingFallback={<Skeleton />}`)
- * - Fallback UI (`fallback={<Unauthorized />}`)
- * - Render props pattern (`children={({ allowed, isLoading }) => <Button disabled={!allowed} />}`)
- * - Switch-case syntax (`<Can.Switch>`, `<Can.Case>`, `<Can.Default>`)
- *
- * @example
- * ```tsx
- * <Can permission="user.create" fallback={<p>Not allowed</p>}>
- *   <CreateUserButton />
- * </Can>
- * ```
+ * Uses granular `useSyncExternalStore` selection so non-render-prop `<Can>` instances
+ * only re-render when their specific `allowed` or `isLoading` state changes.
  */
 export function Can<
-  TPermission extends string = string,
-  TRole extends string = string,
+  TPermission extends string = RegisteredPermission,
+  TRole extends string = RegisteredRole,
+  TSubject = RegisteredSubject,
+  TResources extends Record<string, unknown> = RegisteredResourceMap,
 >({
   permission,
   permissions,
   role,
   roles,
   resource,
+  scope,
   mode = 'all',
   not = false,
   check,
@@ -50,44 +55,91 @@ export function Can<
   isLoading,
   loadingFallback,
   children,
-}: CanProps<TPermission, TRole>): React.ReactNode {
-  const checker = usePermissionContext<TPermission, TRole>();
+}: CanProps<TPermission, TRole, TSubject, TResources>): React.ReactNode {
+  const store = usePermissionStore<TPermission, TRole, TSubject, TResources>();
   const parentLoadingFallback = useContext(PermissionLoadingFallbackContext);
+  const isRenderProp = typeof children === 'function';
 
-  const effectiveLoading =
-    isLoading !== undefined ? Boolean(isLoading) : checker.isLoading;
+  // For standard children, subscribe only to { allowed, isLoading } to skip unnecessary re-renders.
+  // For render-prop children, subscribe to the active checker reference so `checker` is always fresh.
+  const slice = usePermissionSelector<
+    CanSlice & {
+      checker?: PermissionChecker<TPermission, TRole, TSubject, TResources>;
+    },
+    TPermission,
+    TRole,
+    TSubject,
+    TResources
+  >(
+    (baseChecker) => {
+      const effectiveLoading =
+        isLoading !== undefined ? Boolean(isLoading) : baseChecker.isLoading;
+
+      if (effectiveLoading && !isRenderProp) {
+        return { allowed: false, isLoading: true };
+      }
+
+      const allowed = evaluateCondition(
+        {
+          permission,
+          permissions,
+          role,
+          roles,
+          resource,
+          scope,
+          mode,
+          not,
+          check,
+        },
+        baseChecker,
+      );
+
+      if (isRenderProp) {
+        const scopedChecker = scope ? baseChecker.forScope(scope) : baseChecker;
+        return {
+          allowed,
+          isLoading: effectiveLoading,
+          checker: scopedChecker,
+        };
+      }
+
+      return { allowed, isLoading: effectiveLoading };
+    },
+    isRenderProp
+      ? (a, b) =>
+          a.allowed === b.allowed &&
+          a.isLoading === b.isLoading &&
+          a.checker === b.checker
+      : isCanSliceEqual,
+  );
+
   const effectiveFallback =
     loadingFallback !== undefined ? loadingFallback : parentLoadingFallback;
 
-  // If loading is active and children is not a render function, render loadingFallback
-  if (effectiveLoading && typeof children !== 'function') {
+  if (slice.isLoading && !isRenderProp) {
     return effectiveFallback ?? null;
   }
 
-  const allowed = evaluateCondition(
-    {
-      permission,
-      permissions,
-      role,
-      roles,
-      resource,
-      mode,
-      not,
-      check,
-    },
-    checker,
-  );
+  if (isRenderProp) {
+    const activeChecker =
+      slice.checker ??
+      (scope ? store.getSnapshot().forScope(scope) : store.getSnapshot());
+    const explanation: PermissionExplanation | undefined =
+      typeof permission === 'string'
+        ? activeChecker.explain(permission, resource as never)
+        : undefined;
 
-  // Render prop support
-  if (typeof children === 'function') {
-    return (children as CanRenderProp<TPermission, TRole>)({
-      allowed,
-      checker,
-      isLoading: effectiveLoading,
-    });
+    return (children as CanRenderProp<TPermission, TRole, TSubject, TResources>)(
+      {
+        allowed: slice.allowed,
+        checker: activeChecker,
+        isLoading: slice.isLoading,
+        explanation,
+      },
+    );
   }
 
-  if (allowed) {
+  if (slice.allowed) {
     return children ?? null;
   }
 

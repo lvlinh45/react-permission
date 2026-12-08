@@ -1,23 +1,44 @@
-import React, { isValidElement, useContext } from 'react';
+import React, { Fragment, isValidElement, useContext } from 'react';
 import { PermissionLoadingFallbackContext } from '../context/PermissionContext';
+import type {
+  RegisteredPermission,
+  RegisteredResourceMap,
+  RegisteredRole,
+  RegisteredSubject,
+} from '../core/types';
+import { usePermissionContext } from '../hooks/usePermissionContext';
 import type {
   PermissionCaseProps,
   PermissionDefaultProps,
   PermissionSwitchProps,
-} from '../core/types';
-import { usePermissionContext } from '../hooks/usePermissionContext';
+} from '../types';
 import { evaluateCondition } from './condition';
+
+const CASE_MARKER = '__PERMISSION_CASE__';
+const DEFAULT_MARKER = '__PERMISSION_DEFAULT__';
+
+interface MarkedComponent {
+  displayName?: string;
+  name?: string;
+  [CASE_MARKER]?: boolean;
+  [DEFAULT_MARKER]?: boolean;
+}
 
 /**
  * Declares a conditional case inside a <PermissionSwitch /> or <Can.Switch /> block.
  */
 export function PermissionCase<
-  TPermission extends string = string,
-  TRole extends string = string,
->(props: PermissionCaseProps<TPermission, TRole>): React.ReactNode {
+  TPermission extends string = RegisteredPermission,
+  TRole extends string = RegisteredRole,
+  TSubject = RegisteredSubject,
+  TResources extends Record<string, unknown> = RegisteredResourceMap,
+>(
+  props: PermissionCaseProps<TPermission, TRole, TSubject, TResources>,
+): React.ReactNode {
   return props.children ?? null;
 }
 PermissionCase.displayName = 'PermissionCase';
+(PermissionCase as MarkedComponent)[CASE_MARKER] = true;
 
 /**
  * Declares the default fallback case inside a <PermissionSwitch /> or <Can.Switch /> block.
@@ -29,31 +50,33 @@ export function PermissionDefault(
   return props.children ?? null;
 }
 PermissionDefault.displayName = 'PermissionDefault';
+(PermissionDefault as MarkedComponent)[DEFAULT_MARKER] = true;
+
+/**
+ * Recursively flattens `React.Fragment` children so `<Can.Case>` elements wrapped in
+ * fragments work seamlessly inside `<Can.Switch>`.
+ */
+function flattenSwitchChildren(children: React.ReactNode): React.ReactNode[] {
+  const result: React.ReactNode[] = [];
+  React.Children.forEach(children, (child) => {
+    if (isValidElement(child) && child.type === Fragment) {
+      const fragmentProps = child.props as { children?: React.ReactNode };
+      result.push(...flattenSwitchChildren(fragmentProps.children));
+    } else if (child !== null && child !== undefined && typeof child !== 'boolean') {
+      result.push(child);
+    }
+  });
+  return result;
+}
 
 /**
  * Declarative switch-case authorization component.
- * Evaluates child Cases sequentially and renders the first matching case.
- *
- * @example
- * ```tsx
- * <PermissionSwitch fallback={<AccessDenied />}>
- *   <PermissionSwitch.Case role="superadmin">
- *     <SuperAdminDashboard />
- *   </PermissionSwitch.Case>
- *   <PermissionSwitch.Case role="editor" permission="posts.edit">
- *     <EditorDashboard />
- *   </PermissionSwitch.Case>
- *   <PermissionSwitch.Case permission="posts.view">
- *     <ViewerDashboard />
- *   </PermissionSwitch.Case>
- *   <PermissionSwitch.Default>
- *     <GuestView />
- *   </PermissionSwitch.Default>
- * </PermissionSwitch>
- * ```
+ * Evaluates child Cases sequentially (including those inside React.Fragment)
+ * and renders the first matching case.
  */
 export function PermissionSwitch({
   fallback = null,
+  scope,
   isLoading,
   loadingFallback,
   children,
@@ -70,22 +93,20 @@ export function PermissionSwitch({
     return effectiveFallback ?? null;
   }
 
-  const childArray = React.Children.toArray(children);
+  const childArray = flattenSwitchChildren(children);
   let defaultChild: React.ReactElement<PermissionDefaultProps> | null = null;
 
   for (let i = 0; i < childArray.length; i++) {
     const child = childArray[i];
     if (!isValidElement(child)) continue;
 
-    const childType = child.type as {
-      displayName?: string;
-      name?: string;
-    };
+    const childType = child.type as MarkedComponent;
     const displayName = childType.displayName || childType.name;
 
-    // Check if this is the Default branch
+    // Check if this is the Default branch (minification-safe via symbol/property marker)
     if (
       childType === PermissionDefault ||
+      childType[DEFAULT_MARKER] === true ||
       displayName === 'PermissionDefault' ||
       displayName === 'Can.Default'
     ) {
@@ -98,12 +119,18 @@ export function PermissionSwitch({
     // Check if this is a Case branch
     const isCase =
       childType === PermissionCase ||
+      childType[CASE_MARKER] === true ||
       displayName === 'PermissionCase' ||
       displayName === 'Can.Case';
 
     if (isCase) {
       const caseProps = child.props as PermissionCaseProps;
-      if (evaluateCondition(caseProps, checker)) {
+      const effectiveCaseProps =
+        caseProps.scope === undefined && scope !== undefined
+          ? { ...caseProps, scope }
+          : caseProps;
+
+      if (evaluateCondition(effectiveCaseProps, checker)) {
         return (caseProps.children as React.ReactNode) ?? null;
       }
     }

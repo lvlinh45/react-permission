@@ -1,11 +1,15 @@
 import React from 'react';
-import type { CanProps } from '../core/types';
+import type {
+  RegisteredPermission,
+  RegisteredResourceMap,
+  RegisteredRole,
+  RegisteredSubject,
+} from '../core/types';
+import type { CanProps } from '../types';
 import { Can } from './Can';
 
 /**
  * Inverse declarative component for rendering children when permissions/roles are NOT granted.
- *
- * Useful for notices, prompts to upgrade account, or alternative fallback UI.
  *
  * @example
  * ```tsx
@@ -15,9 +19,11 @@ import { Can } from './Can';
  * ```
  */
 export function Cannot<
-  TPermission extends string = string,
-  TRole extends string = string,
->(props: CanProps<TPermission, TRole>): React.ReactNode {
+  TPermission extends string = RegisteredPermission,
+  TRole extends string = RegisteredRole,
+  TSubject = RegisteredSubject,
+  TResources extends Record<string, unknown> = RegisteredResourceMap,
+>(props: CanProps<TPermission, TRole, TSubject, TResources>): React.ReactNode {
   return <Can {...props} not={props.not === undefined ? true : !props.not} />;
 }
 

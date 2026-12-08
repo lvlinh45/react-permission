@@ -1,7 +1,7 @@
 {
   "name": "react-permission-control",
-  "version": "1.1.1",
-  "description": "🛡️ The lightweight, type-safe authorization library for React. Declarative <Can /> components, hooks, and RBAC/ABAC access control with zero dependencies.",
+  "version": "2.0.0",
+  "description": "Lightweight, type-safe RBAC/ABAC authorization library for React 18/19, Next.js RSC, and Node.js. Explicit deny, granular subscriptions, typed schema factory, multi-tenant scopes, and DevTools with zero runtime dependencies.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -11,11 +11,22 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js",
+      "require": "./dist/core.cjs"
+    },
+    "./devtools": {
+      "types": "./dist/devtools.d.ts",
+      "import": "./dist/devtools.js",
+      "require": "./dist/devtools.cjs"
     }
   },
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "sideEffects": false,
@@ -24,9 +35,10 @@
     "build": "tsup",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"README.md\"",
+    "lint": "eslint src tests examples",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"examples/**/*.{ts,tsx}\" \"README.md\" \"CHANGELOG.md\"",
     "clean": "rimraf dist coverage",
     "prepublishOnly": "npm run clean && npm run typecheck && npm run lint && npm test && npm run build",
     "preversion": "npm run clean && npm run typecheck && npm run lint && npm test && npm run build",
@@ -43,11 +55,16 @@
     "access-control",
     "rbac",
     "abac",
+    "iam",
     "can",
     "roles",
     "role-based-access-control",
+    "multi-tenant",
+    "nextjs",
+    "rsc",
     "typescript",
-    "security"
+    "security",
+    "devtools"
   ],
   "author": "Antigravity Team",
   "license": "MIT",

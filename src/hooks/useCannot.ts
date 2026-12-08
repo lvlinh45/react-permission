@@ -1,27 +1,40 @@
 import type {
   PermissionMode,
+  RegisteredPermission,
+  RegisteredResourceMap,
+  ResourceFor,
   StringWithAutocomplete,
 } from '../core/types';
-import { usePermissionContext } from './usePermissionContext';
+import type { PermissionHookOptions } from '../types';
+import { parsePermissionHookArgs } from './parseHookArgs';
+import { usePermissionSelector } from './usePermissionContext';
 
 /**
- * Direct hook to evaluate whether the current user DOES NOT have the specified permission(s),
- * optionally evaluated against an ABAC resource instance.
+ * Direct granular hook to evaluate whether the current user DOES NOT have the specified permission(s).
+ *
+ * Uses `useSyncExternalStore` selector diffing so the component ONLY re-renders when
+ * this specific boolean decision changes.
  *
  * @example
  * ```tsx
  * const cannotEdit = useCannot('posts.edit');
- * const cannotEditPost = useCannot('posts.edit', post);
+ * const cannotEditPost = useCannot('posts.edit', { resource: post });
  * ```
  */
-export function useCannot<TPermission extends string = string>(
-  permission:
-    | StringWithAutocomplete<TPermission>
-    | readonly StringWithAutocomplete<TPermission>[],
-  mode?: PermissionMode,
+export function useCannot<
+  TPermission extends string = RegisteredPermission,
+  P extends StringWithAutocomplete<TPermission> =
+    StringWithAutocomplete<TPermission>,
+>(
+  permission: P,
+  options?: PermissionHookOptions<ResourceFor<RegisteredResourceMap, P>>,
+): boolean;
+export function useCannot<TPermission extends string = RegisteredPermission>(
+  permission: readonly StringWithAutocomplete<TPermission>[],
+  optionsOrMode?: PermissionHookOptions<unknown> | PermissionMode,
 ): boolean;
 export function useCannot<
-  TPermission extends string = string,
+  TPermission extends string = RegisteredPermission,
   TResource = unknown,
 >(
   permission:
@@ -31,42 +44,37 @@ export function useCannot<
   mode?: PermissionMode,
 ): boolean;
 export function useCannot<
-  TPermission extends string = string,
+  TPermission extends string = RegisteredPermission,
   TResource = unknown,
 >(
   permission:
     | StringWithAutocomplete<TPermission>
     | readonly StringWithAutocomplete<TPermission>[],
-  resourceOrMode?: TResource | PermissionMode,
+  resourceOrModeOrOptions?:
+    | TResource
+    | PermissionMode
+    | PermissionHookOptions<TResource>,
   mode?: PermissionMode,
 ): boolean {
-  const checker = usePermissionContext<TPermission, string>();
+  const parsed = parsePermissionHookArgs(resourceOrModeOrOptions, mode);
 
-  let actualResource: unknown = undefined;
-  let actualMode: PermissionMode = 'all';
+  return usePermissionSelector<boolean, TPermission>((baseChecker) => {
+    const checker = parsed.scope
+      ? baseChecker.forScope(parsed.scope)
+      : baseChecker;
 
-  if (
-    typeof resourceOrMode === 'string' &&
-    (resourceOrMode === 'any' || resourceOrMode === 'all')
-  ) {
-    actualMode = resourceOrMode as PermissionMode;
-  } else if (resourceOrMode !== undefined) {
-    actualResource = resourceOrMode;
-    if (mode === 'any' || mode === 'all') {
-      actualMode = mode;
+    if (Array.isArray(permission)) {
+      if (permission.length === 0) return true;
+      const allowed =
+        parsed.mode === 'any'
+          ? checker.hasAnyPermission(permission, parsed.resource)
+          : checker.hasAllPermissions(permission, parsed.resource);
+      return !allowed;
     }
-  }
 
-  if (Array.isArray(permission)) {
-    const allowed =
-      actualMode === 'any'
-        ? permission.some((p) => checker.can(p, actualResource))
-        : permission.every((p) => checker.can(p, actualResource));
-    return !allowed;
-  }
-
-  return !checker.can(
-    permission as StringWithAutocomplete<TPermission>,
-    actualResource,
-  );
+    return !checker.can(
+      permission as StringWithAutocomplete<TPermission>,
+      parsed.resource as never,
+    );
+  });
 }
